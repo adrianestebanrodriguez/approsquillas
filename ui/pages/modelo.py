@@ -139,6 +139,14 @@ def render() -> None:
         ),
         icon="⚠️",
     )
+    if metadata.get("model_rebuilt"):
+        st.info(
+            "El modelo publicado no era compatible con la versión de scikit-learn de este "
+            "servidor, así que esta instancia lo reconstruyó con el mismo dataset, semilla e "
+            "hiperparámetros; las métricas de test y la importancia se recalcularon aquí. "
+            "Las métricas de dominio y la muestra de paridad son del paquete original.",
+            icon="🔧",
+        )
 
     ficha_col, metrics_col = st.columns([1.0, 1.55], gap="large")
     with ficha_col:
@@ -161,7 +169,7 @@ def render() -> None:
             ),
             ("Tamaño del modelo", f"{model_size:.1f} MB"),
             ("Hash del dataset", str(metadata.get("dataset_hash", "—"))[:16]),
-            ("Hash del modelo", str(metadata.get("model_hash", "—"))[:16]),
+            ("Hash del modelo", str(metadata.get("model_hash") or "—")[:16]),
             ("Especificaciones", f"v{specs.version} · {specs.updated_at}"),
         ]
         body = "".join(

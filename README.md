@@ -38,9 +38,9 @@ si cambias el generador, el modelo o quieres verificar la reproducibilidad.
 python -m pytest tests -q
 ```
 
-23 pruebas cubren contrato de assets, dictamen, optimizador, sensibilidad, lote masivo,
-reporte, renderizado de HTML y dos pruebas de humo que arrancan la app y procesan un lote
-de archivo.
+25 pruebas cubren contrato de assets, dictamen, optimizador, sensibilidad, lote masivo,
+reporte, renderizado de HTML, reconstrucción del modelo ante un pickle incompatible y dos
+pruebas de humo que arrancan la app y procesan un lote de archivo.
 
 ### Publicar en la web
 
@@ -51,6 +51,9 @@ unidad Quadlet (`deploy/optirosquilla.container`), `render.yaml` y `.streamlit/c
 Si tu hosting es **compartido (cPanel)**, la app no puede ejecutarse ahí; `landing/` incluye
 una página de presentación lista para subir a `public_html`, con instrucciones en
 [`landing/README.md`](landing/README.md).
+
+Si el servidor instala una versión de scikit-learn distinta a la del build, la app
+reconstruye el modelo en memoria con el mismo dataset y semilla (ver `DEPLOY.md` §1).
 
 ---
 
@@ -203,7 +206,7 @@ la versión y añade autenticación y logging.
 | Pickle frágil y versión de sklearn | `joblib`, metadatos, pin en `requirements.txt`, validación de contrato |
 | Falsa precisión | Dispersión visible y etiquetada como señal, no intervalo formal |
 | Sin lote masivo ni reportes | Módulos Lotes y Reporte HTML |
-| Sin pruebas | 23 tests + humo de app y de lote masivo |
+| Sin pruebas | 25 tests + humo de app y de lote masivo |
 | Dataset inexistente | Generador sintético reproducible y declarado |
 
 ---

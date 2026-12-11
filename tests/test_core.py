@@ -121,6 +121,51 @@ def test_assets_contract(assets):
         assert spec.key in assets.metadata["metrics"]
 
 
+def test_incompatible_model_is_rebuilt_from_dataset(tmp_path):
+    """Un .joblib ilegible (p. ej. otra versión de sklearn) se reentrena solo."""
+    import pandas as pd
+
+    from core.assets import load_assets
+    from core.config import DATASET_PATH, METADATA_PATH, SPECS_PATH
+
+    dataset = pd.read_csv(DATASET_PATH).head(900)
+    dataset_csv = tmp_path / "dataset.csv"
+    dataset.to_csv(dataset_csv, index=False)
+    bad_model = tmp_path / "model.joblib"
+    bad_model.write_bytes(b"esto no es un pickle de sklearn")
+
+    assets = load_assets(
+        model_path=bad_model,
+        specs_path=SPECS_PATH,
+        metadata_path=METADATA_PATH,
+        dataset_path=dataset_csv,
+    )
+    assert assets.model_rebuilt is True
+    assert assets.validate() == []
+    assert assets.metadata["model_rebuilt"] is True
+    prediction = assets.model.predict(dataset[assets.specs.input_keys].head(3))
+    assert prediction.shape == (3, len(assets.specs.outputs))
+    for spec in assets.specs.outputs:
+        assert spec.key in assets.metadata["metrics"]
+
+
+def test_rebuild_can_be_disabled(tmp_path):
+    """Con allow_rebuild=False el error de pickle se propaga como AssetError."""
+    from core.assets import AssetError, load_assets
+    from core.config import DATASET_PATH, METADATA_PATH, SPECS_PATH
+
+    bad_model = tmp_path / "model.joblib"
+    bad_model.write_bytes(b"basura")
+    with pytest.raises(AssetError):
+        load_assets(
+            model_path=bad_model,
+            specs_path=SPECS_PATH,
+            metadata_path=METADATA_PATH,
+            dataset_path=DATASET_PATH,
+            allow_rebuild=False,
+        )
+
+
 def test_prediction_at_target_is_approved(model, specs):
     result = predict_formulation(model, specs, specs.target_vector())
     assert result.verdict == VERDICT_APPROVED, result.causes

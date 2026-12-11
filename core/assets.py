@@ -1,16 +1,31 @@
-"""Carga y validación de assets (modelo, especificaciones y metadatos)."""
+"""Carga y validación de assets (modelo, especificaciones y metadatos).
+
+Si el ``model.joblib`` publicado no se puede deserializar —típicamente porque el
+servidor tiene una versión de scikit-learn distinta a la que creó el pickle— la
+app **reconstruye el modelo en memoria** con el dataset versionado, la misma
+semilla y los mismos hiperparámetros (``core.model.train_hybrid``). Así el
+despliegue nunca se rompe por una incompatibilidad de pickle.
+"""
 
 from __future__ import annotations
 
 import json
+import logging
+import platform
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any
 
 import joblib
+import pandas as pd
 
-from core.config import METADATA_PATH, MODEL_PATH, SPECS_PATH
+from core.config import DATASET_PATH, METADATA_PATH, MODEL_PATH, MODEL_SEED, SPECS_PATH
+from core.model import regression_metrics, target_prediction, train_hybrid
 from core.specs import SpecSet
+
+log = logging.getLogger(__name__)
 
 
 class AssetError(RuntimeError):
@@ -22,6 +37,8 @@ class Assets:
     model: Any
     specs: SpecSet
     metadata: dict
+    model_rebuilt: bool = False
+    rebuild_reason: str = ""
 
     def validate(self) -> list[str]:
         errors: list[str] = []
@@ -103,15 +120,107 @@ def load_specs(path: str | Path = SPECS_PATH) -> SpecSet:
         raise AssetError(f"Especificaciones inválidas en «{path}»: {exc}") from exc
 
 
+def rebuild_model(
+    specs: SpecSet,
+    dataset_path: str | Path = DATASET_PATH,
+    seed: int = MODEL_SEED,
+):
+    """Reentrena el modelo desde el dataset versionado (mismo seed e hiperparámetros).
+
+    Devuelve ``(modelo, entrenado)``; no escribe nada en disco, así que funciona en
+    sistemas de archivos de solo lectura como los de Streamlit Cloud.
+    """
+    dataset_path = Path(dataset_path)
+    if not dataset_path.exists():
+        raise AssetError(
+            f"No se puede reconstruir el modelo: falta el dataset «{dataset_path}»."
+        )
+    frame = pd.read_csv(dataset_path)
+    missing = [
+        key for key in specs.input_keys + specs.output_keys if key not in frame.columns
+    ]
+    if missing:
+        raise AssetError(f"Faltan columnas en el dataset para reconstruir: {missing}")
+    trained = train_hybrid(frame, specs, seed=seed)
+    return trained.model, trained
+
+
+def _runtime_metadata(
+    metadata: dict, specs: SpecSet, trained, reason: str
+) -> dict:
+    """Actualiza los metadatos en memoria tras una reconstrucción en tiempo de ejecución."""
+    model = trained.model
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        sklearn_version = _pkg_version("scikit-learn")
+    except Exception:  # pragma: no cover - sklearn siempre está instalado
+        sklearn_version = "?"
+    metrics = {
+        key: regression_metrics(
+            trained.y_test[key].to_numpy(), trained.y_pred[:, i], specs.get_output(key)
+        )
+        for i, key in enumerate(specs.output_keys)
+    }
+    updated = dict(metadata)
+    updated.update(
+        {
+            "trained_at": now,
+            "sklearn_version": sklearn_version,
+            "python_version": platform.python_version(),
+            "metrics": metrics,
+            "metrics_domain": {},
+            "feature_importances": {
+                key: round(float(value), 6)
+                for key, value in zip(specs.input_keys, model.feature_importances_)
+            },
+            "predicted_at_target": target_prediction(model, specs),
+            "model_hash": "",
+            "model_rebuilt": True,
+            "model_rebuilt_at": now,
+            "model_rebuilt_reason": reason[:500],
+        }
+    )
+    return updated
+
+
 def load_assets(
     model_path: str | Path = MODEL_PATH,
     specs_path: str | Path = SPECS_PATH,
     metadata_path: str | Path = METADATA_PATH,
+    dataset_path: str | Path = DATASET_PATH,
+    allow_rebuild: bool = True,
 ) -> Assets:
+    """Carga los assets; si el pickle del modelo no es compatible, lo reconstruye.
+
+    ``allow_rebuild=False`` desactiva la reconstrucción (útil en pruebas).
+    """
+    specs = load_specs(specs_path)
+    metadata = load_metadata(metadata_path)
+
+    rebuilt = False
+    reason = ""
+    try:
+        model = load_model(model_path)
+    except AssetError as exc:
+        if not allow_rebuild:
+            raise
+        reason = str(exc)
+        log.warning(
+            "model.joblib no es legible en este entorno (%s); "
+            "reconstruyendo el modelo desde %s",
+            exc,
+            dataset_path,
+        )
+        model, trained = rebuild_model(specs, dataset_path)
+        metadata = _runtime_metadata(metadata, specs, trained, reason)
+        rebuilt = True
+
     assets = Assets(
-        model=load_model(model_path),
-        specs=load_specs(specs_path),
-        metadata=load_metadata(metadata_path),
+        model=model,
+        specs=specs,
+        metadata=metadata,
+        model_rebuilt=rebuilt,
+        rebuild_reason=reason,
     )
     errors = assets.validate()
     if errors:

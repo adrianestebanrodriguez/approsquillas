@@ -19,10 +19,6 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -34,26 +30,18 @@ from core.config import (  # noqa: E402
     DATASET_PATH,
     DISCLAIMER,
     METADATA_PATH,
+    MODEL_PARAMS,
     MODEL_PATH,
     SPECS_PATH,
     TEST_SAMPLE_PATH,
 )
-from core.model import HybridModel  # noqa: E402
+from core.model import (  # noqa: E402
+    regression_metrics,
+    target_prediction,
+    train_hybrid,
+)
 from core.specs import SpecSet  # noqa: E402
 from data.generate_dataset import SEED, generate  # noqa: E402
-
-MODEL_PARAMS = {
-    "linear": {"fit_intercept": True},
-    "forest": {
-        "n_estimators": 100,
-        "max_depth": 18,
-        "min_samples_leaf": 10,
-        "max_features": 0.8,
-        "n_jobs": -1,
-        "random_state": SEED,
-    },
-    "linear_weight": 0.7,
-}
 
 
 def _sha256(path: Path) -> str:
@@ -62,28 +50,6 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _metrics(y_true: np.ndarray, y_pred: np.ndarray, spec) -> dict:
-    inside = np.ones(len(y_true), dtype=bool)
-    if spec.lsl is not None:
-        inside &= y_pred >= spec.lsl
-    if spec.usl is not None:
-        inside &= y_pred <= spec.usl
-    return {
-        "r2": round(float(r2_score(y_true, y_pred)), 4),
-        "mae": round(float(mean_absolute_error(y_true, y_pred)), 4),
-        "rmse": round(float(np.sqrt(mean_squared_error(y_true, y_pred))), 4),
-        "pct_in_spec": round(float(inside.mean()) * 100, 2),
-        "mean": round(float(np.mean(y_true)), 4),
-        "sd": round(float(np.std(y_true)), 4),
-    }
-
-
-def _verify_targets(model, specs: SpecSet) -> dict[str, float]:
-    target = pd.DataFrame([specs.target_vector()], columns=specs.input_keys)
-    prediction = np.asarray(model.predict(target))[0]
-    return {key: round(float(value), 4) for key, value in zip(specs.output_keys, prediction)}
 
 
 def build(force: bool = False, n_samples: int = 15000) -> dict:
@@ -104,34 +70,13 @@ def build(force: bool = False, n_samples: int = 15000) -> dict:
     if missing:
         raise SystemExit(f"Faltan columnas en el dataset: {missing}")
 
-    X = frame[specs.input_keys]
-    Y = frame[specs.output_keys]
+    print(f"[3/5] Entrenando modelo híbrido ({15000 * 0.8:,.0f} train aprox.)...")
+    trained = train_hybrid(frame, specs, seed=SEED)
+    model = trained.model
+    X_test, Y_test, y_pred = trained.x_test, trained.y_test, trained.y_pred
 
-    X_train, X_test, Y_train, Y_test = train_test_split(
-        X, Y, test_size=0.20, random_state=SEED, shuffle=True
-    )
-
-    print(f"[3/5] Entrenando modelo híbrido ({len(X_train):,} train / {len(X_test):,} test)...")
-    linear = LinearRegression(**MODEL_PARAMS["linear"])
-    linear.fit(X_train, Y_train)
-    residuals = Y_train - linear.predict(X_train)
-    forest = RandomForestRegressor(**MODEL_PARAMS["forest"])
-    forest.fit(X_train, residuals)
-
-    y_pred = linear.predict(X_test) + forest.predict(X_test)
-
-    # Desviación residual estimada en test: componente de ruido irreducible.
-    residual_sd = np.std(Y_test.to_numpy() - y_pred, axis=0, ddof=1)
-    model = HybridModel(
-        linear_model=linear,
-        residual_model=forest,
-        residual_sd=residual_sd,
-        feature_names=specs.input_keys,
-        target_names=specs.output_keys,
-        linear_weight=MODEL_PARAMS["linear_weight"],
-    )
     metrics = {
-        key: _metrics(Y_test[key].to_numpy(), y_pred[:, i], specs.get_output(key))
+        key: regression_metrics(Y_test[key].to_numpy(), y_pred[:, i], specs.get_output(key))
         for i, key in enumerate(specs.output_keys)
     }
 
@@ -146,13 +91,13 @@ def build(force: bool = False, n_samples: int = 15000) -> dict:
     domain_truth = simulate(domain_frame, specs, rng=rng, noise=True)
     domain_pred = model.predict(domain_frame[specs.input_keys])
     metrics_domain = {
-        key: _metrics(
+        key: regression_metrics(
             domain_truth[key].to_numpy(), domain_pred[:, i], specs.get_output(key)
         )
         for i, key in enumerate(specs.output_keys)
     }
 
-    predicted_at_target = _verify_targets(model, specs)
+    predicted_at_target = target_prediction(model, specs)
 
     print("[4/5] Guardando modelo, especificaciones y metadatos...")
     joblib.dump(model, MODEL_PATH, compress=3)
@@ -187,7 +132,7 @@ def build(force: bool = False, n_samples: int = 15000) -> dict:
         "python_version": platform.python_version(),
         "seed": SEED,
         "n_samples": int(len(frame)),
-        "n_train": int(len(X_train)),
+        "n_train": int(len(trained.x_train)),
         "n_test": int(len(X_test)),
         "features": specs.input_keys,
         "targets": specs.output_keys,

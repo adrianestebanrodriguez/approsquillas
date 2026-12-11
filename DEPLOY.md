@@ -59,6 +59,12 @@ ORP_ALLOW_SPEC_EDIT = "0"
 
 ### Notas
 
+- **Compatibilidad del modelo.** El `.joblib` se serializó con scikit-learn 1.9; si el
+  servidor instala otra versión (p. ej. 1.10 en Python 3.14, que no tiene wheel de 1.9), el
+  pickle no se puede leer. La app detecta el fallo y **reconstruye el modelo en memoria**
+  con el dataset versionado (`data/rosquillas_sintetico.csv`), la misma semilla y los mismos
+  hiperparámetros, sin escribir en disco. Esa primera carga tarda ~30–60 s extra y la
+  pantalla Modelo lo indica con un aviso 🔧.
 - El plan gratuito **duerme** la app tras un rato sin uso: la primera visita tarda ~30 s.
 - El sistema de archivos es efímero y compartido entre visitantes: un cambio de ficha se
   perdería al reiniciar y afectaría a todos mientras viva el contenedor. De ahí el modo solo

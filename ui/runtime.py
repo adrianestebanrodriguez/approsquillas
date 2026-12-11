@@ -9,7 +9,9 @@ from core.assets import Assets, load_assets
 from core.config import TEST_SAMPLE_PATH
 
 
-@st.cache_resource(show_spinner="Cargando modelo y especificaciones…")
+@st.cache_resource(
+    show_spinner="Cargando modelo y especificaciones (si el .joblib no es compatible, se reentrena)…"
+)
 def get_assets() -> Assets:
     """Carga única por proceso: modelo, especificaciones y metadatos."""
     return load_assets()

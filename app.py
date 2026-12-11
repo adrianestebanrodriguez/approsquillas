@@ -120,6 +120,11 @@ with st.sidebar:
         width="stretch",
     )
     st.caption(f"App v{APP_VERSION} · ficha v{assets.specs.version}")
+    if assets.model_rebuilt:
+        st.caption(
+            "Modelo reconstruido en este servidor por compatibilidad de versión "
+            "(mismo dataset y semilla)."
+        )
     st.caption(f"Modelo v{assets.metadata.get('model_version', '—')}")
     st.caption(DISCLAIMER)
 

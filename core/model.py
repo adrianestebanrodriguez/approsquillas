@@ -7,10 +7,16 @@ dispersión entre los árboles del bosque se usa como señal de incertidumbre de
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Sequence
 
 import numpy as np
 import pandas as pd
+
+from core.config import MODEL_PARAMS, MODEL_SEED
+
+if TYPE_CHECKING:  # pragma: no cover - solo para anotaciones
+    from core.specs import SpecSet
 
 
 class HybridModel:
@@ -115,3 +121,93 @@ class HybridModel:
         model_sd = tree_predictions.std(axis=0, ddof=1) if len(self.estimators_) > 1 else np.zeros_like(mean)
         total = np.sqrt(model_sd**2 + self.residual_sd_**2)
         return mean, total
+
+
+@dataclass
+class TrainedHybrid:
+    """Resultado del ajuste: el modelo y la partición usada para evaluarlo."""
+
+    model: HybridModel
+    x_train: pd.DataFrame
+    x_test: pd.DataFrame
+    y_train: pd.DataFrame
+    y_test: pd.DataFrame
+    y_pred: np.ndarray
+
+
+def train_hybrid(
+    frame: pd.DataFrame,
+    specs: SpecSet,
+    *,
+    seed: int = MODEL_SEED,
+    test_size: float = 0.20,
+) -> TrainedHybrid:
+    """Ajusta el modelo híbrido con la semilla y los hiperparámetros de fábrica.
+
+    Es la única implementación del entrenamiento: la usan tanto
+    ``scripts/build_assets.py`` como la reconstrucción en tiempo de ejecución.
+    """
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.linear_model import LinearRegression
+    from sklearn.model_selection import train_test_split
+
+    x = frame[specs.input_keys]
+    y = frame[specs.output_keys]
+    x_train, x_test, y_train, y_test = train_test_split(
+        x, y, test_size=test_size, random_state=seed, shuffle=True
+    )
+
+    linear = LinearRegression(**MODEL_PARAMS["linear"])
+    linear.fit(x_train, y_train)
+    residuals = y_train - linear.predict(x_train)
+    forest = RandomForestRegressor(**MODEL_PARAMS["forest"])
+    forest.fit(x_train, residuals)
+
+    y_pred = linear.predict(x_test) + forest.predict(x_test)
+
+    # Desviación residual estimada en test: componente de ruido irreducible.
+    residual_sd = np.std(y_test.to_numpy() - y_pred, axis=0, ddof=1)
+    model = HybridModel(
+        linear_model=linear,
+        residual_model=forest,
+        residual_sd=residual_sd,
+        feature_names=specs.input_keys,
+        target_names=specs.output_keys,
+        linear_weight=MODEL_PARAMS["linear_weight"],
+    )
+    return TrainedHybrid(
+        model=model,
+        x_train=x_train,
+        x_test=x_test,
+        y_train=y_train,
+        y_test=y_test,
+        y_pred=y_pred,
+    )
+
+
+def regression_metrics(y_true: np.ndarray, y_pred: np.ndarray, spec: Any) -> dict:
+    """Métricas de regresión y porcentaje dentro de especificación."""
+    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+    inside = np.ones(len(y_true), dtype=bool)
+    if spec.lsl is not None:
+        inside &= y_pred >= spec.lsl
+    if spec.usl is not None:
+        inside &= y_pred <= spec.usl
+    return {
+        "r2": round(float(r2_score(y_true, y_pred)), 4),
+        "mae": round(float(mean_absolute_error(y_true, y_pred)), 4),
+        "rmse": round(float(np.sqrt(mean_squared_error(y_true, y_pred))), 4),
+        "pct_in_spec": round(float(inside.mean()) * 100, 2),
+        "mean": round(float(np.mean(y_true)), 4),
+        "sd": round(float(np.std(y_true)), 4),
+    }
+
+
+def target_prediction(model: HybridModel, specs: SpecSet) -> dict[str, float]:
+    """Predicción en el vector objetivo de la ficha, redondeada a 4 decimales."""
+    target = pd.DataFrame([specs.target_vector()], columns=specs.input_keys)
+    prediction = np.asarray(model.predict(target))[0]
+    return {
+        key: round(float(value), 4) for key, value in zip(specs.output_keys, prediction)
+    }
