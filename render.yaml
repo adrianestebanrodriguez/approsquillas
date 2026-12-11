@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: optirosquilla
+    runtime: docker
+    plan: starter
+    healthCheckPath: /_stcore/health
+    autoDeploy: true
+    envVars:
+      - key: ORP_ALLOW_SPEC_EDIT
+        value: "0"
+      - key: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+        value: "false"

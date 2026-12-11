@@ -1,0 +1,17 @@
+# Normaliza finales de línea en el repositorio; los binarios no se tocan.
+* text=auto
+
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+*.container text eol=lf
+
+*.joblib binary
+*.pkl binary

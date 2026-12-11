@@ -1,0 +1,17 @@
+# Caddy en el host, delante del contenedor de OptiRosquilla.
+# Reemplaza el dominio y recarga con: sudo caddy reload --config /etc/caddy/Caddyfile
+#
+# Requiere que el contenedor publique solo en loopback:
+#   PublishPort=127.0.0.1:8501:8501
+# y que el DNS del dominio apunte a la IP del servidor.
+
+rosquillas.tudominio.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8501
+
+	# Opcional: acceso restringido con usuario y contraseña.
+	# Genera el hash con: caddy hash-password --plaintext 'tu-clave'
+	# basic_auth {
+	# 	equipo $2a$14$reemplaza_esto_por_el_hash
+	# }
+}

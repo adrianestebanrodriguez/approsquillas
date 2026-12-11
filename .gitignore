@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Pruebas y caché
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Streamlit
+.streamlit/secrets.toml
+.streamlit/credentials.toml
+
+# SO
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Archivos heredados y temporales (no forman parte del producto 2.0)
+app (1).py
+rosquillas_app_assets.pkl
+data/_test_dataset.csv
+
+# Artefactos locales de depuración
+*.log

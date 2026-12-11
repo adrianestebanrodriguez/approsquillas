@@ -1,0 +1,23 @@
+services:
+  optirosquilla:
+    build: .
+    image: localhost/optirosquilla:2.0.0
+    container_name: optirosquilla
+    ports:
+      - "8501:8501"
+    environment:
+      ORP_ALLOW_SPEC_EDIT: "0"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sys, urllib.request;
+          sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health').status == 200 else 1)
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3

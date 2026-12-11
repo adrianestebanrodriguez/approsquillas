@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OptiRosquilla Pro · Simulación y control de calidad</title>
+<meta name="description" content="Simulador de lote, optimizador inverso, análisis de sensibilidad y control estadístico para rosquillas de queso.">
+<style>
+  :root{
+    --ink:#111827; --muted:#5b6472; --line:#e5e7eb; --bg:#f8fafc;
+    --card:#ffffff; --accent:#0f766e; --accent-dark:#115e59; --accent-soft:#ecfdf5;
+    --amber:#b45309; --amber-soft:#fffbeb; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent-dark)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  header{border-bottom:1px solid var(--line);background:#fff}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;height:62px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em}
+  .brand span{font-size:1.28rem}
+  .nav a.cta{text-decoration:none;font-weight:650;font-size:.9rem}
+  .hero{padding:64px 0 48px;border-bottom:1px solid var(--line);background:
+    radial-gradient(1200px 380px at 12% -10%, #e6fffa 0%, transparent 60%), #fff}
+  .eyebrow{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-dark);font-weight:700}
+  h1{font-size:clamp(2rem,4.4vw,3.1rem);line-height:1.08;letter-spacing:-.03em;margin:.5rem 0 .8rem;max-width:20ch}
+  .lead{font-size:1.06rem;color:var(--muted);max-width:62ch;margin:0 0 1.6rem}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .btn{display:inline-block;text-decoration:none;font-weight:700;border-radius:10px;padding:12px 18px;font-size:.95rem;border:1px solid transparent;transition:background .15s ease,border-color .15s ease}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{background:var(--accent-dark)}
+  .btn-ghost{border-color:var(--line);color:var(--ink);background:#fff}
+  .btn-ghost:hover{border-color:#cbd5e1}
+  .btn[aria-disabled="true"]{opacity:.55;pointer-events:none}
+  .note{display:none;margin-top:14px;padding:10px 12px;border:1px solid #fcd34d;background:var(--amber-soft);color:#78350f;border-radius:10px;font-size:.85rem}
+  .note.show{display:block}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:34px 0 0}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stat b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .stat small{color:var(--muted);font-size:.78rem}
+  section{padding:54px 0}
+  h2{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 .35rem}
+  .section-lead{color:var(--muted);margin:0 0 26px;max-width:65ch}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px}
+  .card h3{font-size:.98rem;margin:.2rem 0 .35rem}
+  .card p{margin:0;color:var(--muted);font-size:.88rem}
+  .icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:var(--accent-soft);font-size:1.05rem}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:step}
+  .step{position:relative;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .step::before{counter-increment:step;content:counter(step);position:absolute;top:-12px;left:16px;background:var(--accent);color:#fff;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:800}
+  .step h3{font-size:.95rem;margin:.6rem 0 .3rem}
+  .step p{margin:0;color:var(--muted);font-size:.86rem}
+  .banner{border:1px solid #fde68a;background:var(--amber-soft);border-radius:var(--radius);padding:14px 16px;font-size:.86rem;color:#78350f}
+  footer{border-top:1px solid var(--line);background:#fff;padding:26px 0 34px;color:var(--muted);font-size:.8rem}
+  footer p{margin:.25rem 0}
+  @media (max-width:860px){
+    .grid,.steps{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:560px){
+    .grid,.steps,.stats{grid-template-columns:1fr}
+    .hero{padding:44px 0 36px}
+    .nav a.cta{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="brand"><span aria-hidden="true">🥯</span><span>OptiRosquilla&nbsp;Pro</span></div>
+    <a class="cta" href="#app" data-app>Abrir la aplicación →</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div class="eyebrow">Simulación · Calidad · Diseño de formulación</div>
+      <h1>Decide el lote antes de hornearlo.</h1>
+      <p class="lead">
+        Simula un lote con diez variables de proceso, obtén el dictamen de calidad con sus
+        cuatro criterios, y deja que el optimizador proponga la formulación que más se acerca
+        a tu ficha.
+      </p>
+      <div class="actions" id="app">
+        <a class="btn btn-primary" href="#" data-app>Abrir la aplicación</a>
+        <a class="btn btn-ghost" href="#pantallas">Ver qué incluye</a>
+      </div>
+      <div class="note" id="config-note">
+        Falta configurar la URL de la app en <code>landing/index.html</code>
+        (constante <code>APP_URL</code>).
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>4</b><small>criterios de calidad con banda y objetivo</small></div>
+        <div class="stat"><b>10</b><small>variables de materia prima y horneado</small></div>
+        <div class="stat"><b>6</b><small>pantallas de trabajo</small></div>
+        <div class="stat"><b>5.000</b><small>lotes por archivo en carga masiva</small></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="pantallas">
+    <div class="wrap">
+      <h2>Todo el control en un solo lugar</h2>
+      <p class="section-lead">Cada pantalla responde una pregunta concreta de planta, sin hojas de cálculo paralelas.</p>
+      <div class="grid">
+        <div class="card"><div class="icon" aria-hidden="true">🧪</div><h3>Simulador de lote</h3><p>Dictamen APROBADO, EN LÍMITE o RECHAZADO, banda de ficha, dispersión del modelo y causas del resultado.</p></div>
+        <div class="card"><div class="icon" aria-hidden="true">🎯</div><h3>Optimizador inverso</h3><p>Prioriza criterios, bloquea variables y recibe propuestas diversas con su mejora estimada y frente de Pareto.</p></div>
+        <div class="card"><div class="icon" aria-hidden="true">📈</div><h3>Sensibilidad</h3><p>Tornado de impacto, barridos de una variable y mapas de dos variables con los límites de especificación.</p></div>
+        <div class="card"><div class="icon" aria-hidden="true">📋</div><h3>Especificaciones</h3><p>Edita límites, objetivos, dominios y unidades; valida coherencia y descarga la ficha versionada.</p></div>
+        <div class="card"><div class="icon" aria-hidden="true">📦</div><h3>Lotes masivos</h3><p>Sube CSV o Excel, revisa errores por fila, predice cientos de lotes y descarga el libro con resumen.</p></div>
+        <div class="card"><div class="icon" aria-hidden="true">🔬</div><h3>Modelo y trazabilidad</h3><p>Métricas de test y de dominio, importancia de variables, paridad, residuales, versión y hashes.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Cómo se usa</h2>
+      <p class="section-lead">Sin instalación para el usuario final: se abre en el navegador.</p>
+      <div class="steps">
+        <div class="step"><h3>Abre la app</h3><p>Entra desde el botón superior. La primera carga puede tardar unos segundos.</p></div>
+        <div class="step"><h3>Ajusta el lote</h3><p>Mueve las diez variables o carga un preset y lee el dictamen al instante.</p></div>
+        <div class="step"><h3>Actúa</h3><p>Aplica la propuesta del optimizador, descarga el reporte o procesa tu archivo de lotes.</p></div>
+      </div>
+      <p style="margin-top:26px" class="banner">
+        <strong>Datos sintéticos.</strong> El modelo reproduce un generador de proceso calibrado
+        para desarrollo y docencia. No sustituye validación experimental, microbiológica ni
+        sensorial.
+      </p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>OptiRosquilla Pro 2.0</strong> · Simulación, control de calidad y diseño de formulación.</p>
+    <p>Modelo híbrido entrenado con 15.000 lotes sintéticos · scikit-learn 1.9 · uso demostrativo.</p>
+  </div>
+</footer>
+
+<script>
+  // Cambia esta constante por la URL pública de la app (Streamlit Cloud, Render, HF Spaces…).
+  const APP_URL = "https://TU-APP-AQUI";
+  const configured = /^https?:\/\//.test(APP_URL) && !APP_URL.includes("TU-APP");
+
+  document.querySelectorAll("[data-app]").forEach((link) => {
+    if (configured) {
+      link.href = APP_URL;
+      link.target = "_blank";
+      link.rel = "noopener";
+    } else {
+      link.setAttribute("aria-disabled", "true");
+      link.removeAttribute("href");
+    }
+  });
+  document.getElementById("config-note").classList.toggle("show", !configured);
+</script>
+</body>
+</html>

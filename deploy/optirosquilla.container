@@ -1,0 +1,39 @@
+# Quadlet: arranque automático con systemd (Podman rootless)
+#
+# Instalación:
+#   mkdir -p ~/.config/containers/systemd
+#   cp deploy/optirosquilla.container ~/.config/containers/systemd/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now optirosquilla.container
+#   loginctl enable-linger "$USER"      # arranca sin haber iniciado sesión
+#
+# Estado y logs:
+#   systemctl --user status optirosquilla
+#   podman logs -f optirosquilla
+#
+# Si delante pones un proxy (Caddy/Nginx) en el host, cambia PublishPort por
+#   127.0.0.1:8501:8501
+# para no exponer el puerto directamente.
+
+[Unit]
+Description=OptiRosquilla Pro (Streamlit)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/optirosquilla:2.0.0
+ContainerName=optirosquilla
+PublishPort=8501:8501
+Environment=ORP_ALLOW_SPEC_EDIT=0
+Environment=STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+HealthCmd=python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health').status == 200 else 1)"
+HealthInterval=30s
+HealthStartPeriod=45s
+HealthRetries=3
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target
