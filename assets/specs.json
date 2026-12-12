@@ -20,7 +20,7 @@
     {
       "key": "poder_expansion_yuca",
       "label": "Poder de expansión de la yuca",
-      "unit": "ml/g",
+      "unit": "cm³/g",
       "group": "Materias primas",
       "target": 12.32,
       "lsl": 9.35,

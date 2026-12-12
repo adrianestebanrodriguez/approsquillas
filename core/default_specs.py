@@ -26,7 +26,7 @@ _INPUTS = [
     (
         "poder_expansion_yuca",
         "Poder de expansión de la yuca",
-        "ml/g",
+        "cm³/g",
         "Materias primas",
         12.32,
         9.35,

@@ -1,7 +1,7 @@
 {
   "app_version": "2.0.0",
   "model_version": "2.0.0",
-  "trained_at": "2026-12-11T23:51:00+00:00",
+  "trained_at": "2026-12-11T23:59:26+00:00",
   "sklearn_version": "1.9.0",
   "python_version": "3.14.6",
   "seed": 20261211,
@@ -55,7 +55,7 @@
       "target": 12.32,
       "lsl": 9.35,
       "usl": 15.54,
-      "unit": "ml/g"
+      "unit": "cm³/g"
     },
     "amilosa_maiz_pct": {
       "min": 0.0,
@@ -209,7 +209,7 @@
     "cv_tamano_pct": 4.1781
   },
   "dataset_hash": "62177540052ecc913d2fdc08135c6dad3c33b1a9f97a20338a2c8981fa893961",
-  "model_hash": "04c851dfe9db2739924ed54f5059ed1010b86f466e10cfbb18a1037b492d73eb",
+  "model_hash": "ddb3c09a94fa52e0eee90b60efb67a0bf971e4b6616e6f41b1f79046d017503f",
   "dataset": {
     "path": "data\\rosquillas_sintetico.csv",
     "n_samples": 15000,
